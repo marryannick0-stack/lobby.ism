@@ -26,6 +26,7 @@ class StartScreen(
     onHome: () -> Unit,
     onTutorial: () -> Unit,
     onSettings: () -> Unit,
+    onWorkshop: () -> Unit,
 ) : FrameLayout(context) {
 
     private val tutorialButton: LinearLayout
@@ -62,6 +63,7 @@ class StartScreen(
         tutorialButton = entry("◎  TUTORIAL", "Erster Gang, kalibriert alles", onTutorial)
         tutorialButton.addView(tutorialTag)
         column.addView(tutorialButton, entryParams())
+        column.addView(entry("⚙  WERKSTATT", "Feldtests: Schritt für Schritt, Werte, Änderungen an Claude", onWorkshop), entryParams())
         column.addView(entry("≡  EINSTELLUNGEN", "Server, Kamera, Gerät", onSettings), entryParams())
 
         addView(column, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))

@@ -1,7 +1,7 @@
 # LOBBYISM — Decision Log: Native Runtime (Unity-Ablösung)
 
-**Version:** 1.3
-**Datum:** 24. November 2026 (Erstfassung 16. November 2026)
+**Version:** 1.4
+**Datum:** 28. November 2026 (Erstfassung 16. November 2026)
 **Status:** Entschieden für Phase 0a. Offene Punkte am Ende.
 **Autorität:** Überschreibt den Abschnitt „Tech Stack" und die Client-Struktur in `CLAUDE.md` sowie Engine-Angaben in GDD v2–v4. Gameplay-Regeln (R1–R6), Node-Datenmodell und Phasenplan bleiben unverändert gültig.
 
@@ -171,6 +171,38 @@
 
 ---
 
+## ENTSCHIEDEN — N10: Werkstatt — Feldtests, Live-Werte, Änderungswünsche an Claude
+
+**Problem:** Alles ist gebaut, aber fast nichts ist am Gerät geprüft (O2). Zum Testen fehlte eine Anleitung vor Ort, Werte ließen sich nur im Code ändern, und Rückmeldungen gingen über den Chat verloren.
+
+**Entscheidung:**
+
+1. **Katalog** `core/FieldTests.kt`: jeder Prüfpunkt mit Ziel, Ort (draußen/drinnen), Schritten, Prüffragen, einstellbaren Werten und Messwerten. 13 Punkte zum Start.
+2. **Werkstatt-Liste** im Startbildschirm, Status als Zeichen und Wort (○ OFFEN, ✓ PASST, ✗ PROBLEM; Art Constraint 12).
+3. **Testkarte** über dem Kamerabild: Schritt für Schritt, Live-Messwerte (FPS, GPS-Genauigkeit, Norden, Lock, Abstand, Marker, Akku/Temperatur, Server), einklappbar.
+4. **Live-Werte:** Schieberegler schreiben Overrides, die beim Start über `config.json` gelegt werden. Übernehmen = Neustart der Activity (jedes Teil liest die Config einmal), Test und Schritt laufen danach weiter.
+5. **ÄNDERN = Kontextfenster:** Freitext + automatischer Bericht → GitHub-Issue mit `@claude`, vorausgefüllt im Browser, zusätzlich in der Zwischenablage. `claude.yml` (claude-code-action v1, Abo-Token) setzt es auf einem `claude/*`-Branch um; `build.yml` baut auch diese Branches als „Claude-Vorschlag N“.
+6. Hartkodierte Renderwerte (Säule, Punktgröße, Farbversatz, Glitch-Stoß) nach `config.json` verschoben, damit sie einstellbar sind.
+
+**Geprüfte Optionen für „Live ändern“:**
+
+| Option | Ergebnis |
+|---|---|
+| Werte im laufenden Betrieb tauschen | jede Komponente bräuchte änderbaren Zustand; viele Stellen, Fehlerquelle |
+| **Overrides + Neustart** | **eine Stelle (`ConfigLoader`), ~1 s Neustart, Test läuft weiter** |
+| Chat mit Claude direkt in der App | bräuchte API-Schlüssel auf dem Handy und einen Dienst dazwischen; widerspricht N1/N5 |
+
+**Regelbruch, bewusst:**
+
+| Regel | Bruch | Wirkung | Passt zur Absicht |
+|---|---|---|---|
+| Keine Daten verlassen das Handy ungefragt | Bericht geht als öffentliches Issue raus | Notiz, Werte, Gerätemodell sind öffentlich lesbar | ja: nur auf Tippen, Dialog sagt „öffentlich“, keine Position, keine Home-Base-Namen |
+| Änderungen nur geprüft auf `main` | Claude schreibt Code ohne Gerät | Vorschlag kann am Handy scheitern | ja: landet nur auf einem Branch, eigenes APK zum Testen, Merge entscheidet Yannick |
+
+**Bekannte Grenze:** In Home-Tests muss nach „Anwenden“ die Station erneut gewählt und ausgerichtet werden (Gyro-Nullpunkt startet neu).
+
+---
+
 ## Zusammenfassung
 
 | # | Entscheidung | Status |
@@ -185,13 +217,14 @@
 | N7 | Schichtenarchitektur, Feld-Karte, CLAUDE.md, CI-Prüfungen | ✅ umgesetzt |
 | N8 | Home-Base: Objekttypen, Rüstungsständer, Stash, Tragen/Abstellen | ✅ umgesetzt, ungetestet am Gerät |
 | N9 | Startbildschirm; Raum-Marker Stufe 1 (erkennen, anzeigen) | ✅ umgesetzt, ungetestet am Gerät |
+| N10 | Werkstatt: Feldtests, Live-Werte, Änderungswünsche als Issue an Claude | ✅ umgesetzt, ungetestet am Gerät |
 
 ## Offene Punkte
 
 | # | Punkt | Nötig vor |
 |---|---|---|
 | O1 | Lizenz. OpenVINS (GPLv3) würde den Client zu GPLv3 machen. `CLAUDE.md` sieht bisher MIT/Apache (Client) und BSL 1.1 (Server) vor. BSL ist keine Open-Source-Lizenz nach OSI. | Veröffentlichung des Repos |
-| O2 | Gerätetest Pixel 9 Pro und Galaxy A50: Kamerabild, Ausrichtung, Lock-Gefühl, Framerate | nächster Schritt |
+| O2 | Gerätetest Pixel 9 Pro und Galaxy A50: über die Werkstatt abarbeiten | nächster Schritt |
 | O3 | Server live (Hetzner), TLS davor | Test mit zweitem Handy |
 | O4 | Moderation und DSA-Meldeweg | Öffnung für fremde Creator |
 | O5 | Parallaxe im Nahbereich (Schritterkennung oder Stufe 2) | Phase 0b |

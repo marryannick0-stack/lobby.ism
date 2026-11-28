@@ -54,6 +54,14 @@ class GameLoop(
     // Written on the GL thread, read on the main thread.
     @Volatile private var lastSensorAzimuthDeg: Double? = null
 
+    /** Live measurements for the workshop's test card. Written on the GL thread a few times per second. */
+    class Diagnostics(val fps: Float, val hud: HudView.State, val markerLine: String?)
+
+    @Volatile var diagnostics: Diagnostics? = null
+        private set
+    private var fps = 0f
+    private var diagnosticsAgeS = 0f
+
     // Marker views are rebuilt only when the tracker publishes a new result (GL thread only).
     private var markerSource: MarkerTracker.Sightings? = null
     private var markerViews: List<WorldTracker.NodeView> = emptyList()
@@ -112,7 +120,8 @@ class GameLoop(
             tutorial.frame(dtS, fix, headingOffsetDeg != null, headingConfidence, frame, allNodes, forward, top)
         }
 
-        hud.state = HudView.State(
+        val markerText = if (inHome) markerLine(markerList) else null
+        val hudState = HudView.State(
             gpsEnabled = location.isGpsEnabled,
             hasFix = fix != null,
             accuracyM = fix?.accuracyM ?: 0.0,
@@ -127,9 +136,20 @@ class GameLoop(
             focusRevealed = frame?.focus?.revealed ?: false,
             sensorOk = orientation.isAvailable,
             turnDeg = turnDeg,
-            homeLines = if (inHome) home.statusLines(frame?.views?.size ?: 0) + markerLine(markerList) else null,
+            homeLines = if (inHome) home.statusLines(frame?.views?.size ?: 0) + markerText!! else null,
         )
+        hud.state = hudState
+        publishDiagnostics(dtS, hudState, markerText)
         return views
+    }
+
+    /** Smoothed frame rate; a new snapshot only every [DIAGNOSTICS_PERIOD_S] to keep the frame allocation-light. */
+    private fun publishDiagnostics(dtS: Float, hudState: HudView.State, markerText: String?) {
+        if (dtS > 0f) fps += (1f / dtS - fps) * FPS_SMOOTHING
+        diagnosticsAgeS += dtS
+        if (diagnosticsAgeS < DIAGNOSTICS_PERIOD_S) return
+        diagnosticsAgeS = 0f
+        diagnostics = Diagnostics(fps, hudState, markerText)
     }
 
     /** Fresh marker sightings as views; stale ones count as "not in view". */
@@ -154,5 +174,7 @@ class GameLoop(
     private companion object {
         /** Accuracy assumed without a fix; only widens radii, never blocks anything (rule R1). */
         const val NO_FIX_ACCURACY_M = 99.0
+        const val FPS_SMOOTHING = 0.08f
+        const val DIAGNOSTICS_PERIOD_S = 0.25f
     }
 }

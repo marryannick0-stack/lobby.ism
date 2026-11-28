@@ -3,14 +3,12 @@ package com.lobbyism.app.ui
 import android.app.Activity
 import android.graphics.SurfaceTexture
 import android.opengl.GLSurfaceView
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.FrameLayout
 import com.lobbyism.app.camera.CameraFeed
 import com.lobbyism.app.camera.MarkerTracker
@@ -20,6 +18,7 @@ import com.lobbyism.app.data.HomeRepository
 import com.lobbyism.app.data.NodeRepository
 import com.lobbyism.app.data.NodeStore
 import com.lobbyism.app.data.Settings
+import com.lobbyism.app.data.WorkshopStore
 import com.lobbyism.app.feedback.Haptics
 import com.lobbyism.app.feedback.SensoryFeedback
 import com.lobbyism.app.feedback.SignalAudio
@@ -30,6 +29,7 @@ import com.lobbyism.app.ui.home.HomeController
 import com.lobbyism.app.ui.outdoor.OutdoorController
 import com.lobbyism.app.ui.theme.Theme
 import com.lobbyism.app.ui.tutorial.TutorialController
+import com.lobbyism.app.ui.workshop.WorkshopController
 
 /**
  * The app's single screen. Composition root and lifecycle owner only:
@@ -65,6 +65,7 @@ class MainActivity : Activity() {
     private lateinit var home: HomeController
     private lateinit var tutorial: TutorialController
     private lateinit var outdoor: OutdoorController
+    private lateinit var workshop: WorkshopController
     private lateinit var loop: GameLoop
     private lateinit var buttons: ActionButtons
     private lateinit var card: ContentCard
@@ -83,15 +84,11 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            window.attributes = window.attributes.apply {
-                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
-        }
+        Fullscreen.setup(this)
 
-        // --- data layer ---
-        cfg = ConfigLoader.load(this)
+        // --- data layer --- (field-tuned values from the workshop override config.json)
+        val workshopStore = WorkshopStore(this)
+        cfg = ConfigLoader.load(this, workshopStore.overrides())
         settings = Settings(this)
         store = NodeStore(this)
         location = LocationTracker(this, cfg)
@@ -115,6 +112,7 @@ class MainActivity : Activity() {
         home = HomeController(cfg, HomeRepository(cfg, store), pose, dialogs) { onHomeChanged() }
         tutorial = TutorialController(this, cfg.tutorial, settings, onRotateCamera = { rotateCamera() }) { renderButtons() }
         outdoor = OutdoorController(cfg, nodes, location, dialogs) { id -> tutorial.onNodePlaced(id) }
+        workshop = WorkshopController(this, workshopStore, dialogs, workshopHost)
 
         // --- engine ---
         val hud = HudView(this) // created before rendering starts: the GL thread writes into it
@@ -135,6 +133,7 @@ class MainActivity : Activity() {
 
         showMenu()
         permissions.begin()
+        workshop.resumeIfRunning()
     }
 
     override fun onResume() {
@@ -177,7 +176,11 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Android 13; still the hook for API 26-32")
     override fun onBackPressed() {
         // Back from a mode returns to the start screen; on the start screen it closes the app.
-        if (mode != Mode.MENU) showMenu() else @Suppress("DEPRECATION") super.onBackPressed()
+        when {
+            mode != Mode.MENU -> showMenu()
+            workshop.leave() -> Unit
+            else -> @Suppress("DEPRECATION") super.onBackPressed()
+        }
     }
 
     // ----------------------------------------------------------------- modes
@@ -190,8 +193,9 @@ class MainActivity : Activity() {
         tutorial.setSuspended(true)
         // The renderer runs from the moment the view is attached; on the menu nothing needs it.
         if (wasActive && resumed) stopWorld() else pauseRendering()
-        startScreen.render(settings.tutorialDone, buildLabel())
-        startScreen.visibility = View.VISIBLE
+        startScreen.render(settings.tutorialDone, Fullscreen.buildLabel(this))
+        // Inside the workshop its list replaces the start screen.
+        startScreen.visibility = if (workshop.onMenu()) View.GONE else View.VISIBLE
     }
 
     private fun startOutdoor(withTutorial: Boolean) {
@@ -269,6 +273,8 @@ class MainActivity : Activity() {
                 .apply { setMargins(dp(Theme.EDGE_DP), dp(TUTORIAL_TOP_DP), dp(Theme.EDGE_DP), 0) },
         )
 
+        root.addView(workshop.card, workshop.cardParams())
+
         buttons = ActionButtons(
             this,
             onMain = { if (mode == Mode.HOME) home.onMainAction() else outdoor.askForText() },
@@ -286,8 +292,10 @@ class MainActivity : Activity() {
             onHome = ::startHome,
             onTutorial = { startOutdoor(withTutorial = true) },
             onSettings = ::showSettings,
+            onWorkshop = { workshop.open() },
         )
         root.addView(startScreen, Theme.matchParent())
+        root.addView(workshop.screen, Theme.matchParent())
 
         root.addView(permissions.blocker, Theme.matchParent())
         setContentView(root)
@@ -312,10 +320,14 @@ class MainActivity : Activity() {
         renderButtons()
     }
 
-    private fun buildLabel(): String = try {
-        packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
-    } catch (e: Exception) {
-        "?"
+    /** What the workshop may do with this screen. */
+    private val workshopHost = object : WorkshopController.Host {
+        override fun startOutdoor(withTutorial: Boolean) = this@MainActivity.startOutdoor(withTutorial)
+        override fun startHome() = this@MainActivity.startHome()
+        override fun showStartScreen() = showMenu()
+        override fun diagnostics() = loop.diagnostics
+        override fun buildLabel() = Fullscreen.buildLabel(this@MainActivity)
+        override val feedbackRepo get() = cfg.feedbackRepo
     }
 
     // ------------------------------------------------------ hardware control
@@ -339,14 +351,7 @@ class MainActivity : Activity() {
         renderer.cameraRotationSteps = settings.cameraRotationSteps
     }
 
-    @Suppress("DEPRECATION") // WindowInsetsController needs API 30; these flags work on every supported version.
-    private fun enterImmersiveMode() {
-        window.decorView.systemUiVisibility = (
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-            )
-    }
+    private fun enterImmersiveMode() = Fullscreen.hideSystemBars(this)
 
     private fun dp(v: Int) = Theme.dp(this, v)
 

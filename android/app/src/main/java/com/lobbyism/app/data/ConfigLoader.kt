@@ -13,14 +13,26 @@ import org.json.JSONObject
 object ConfigLoader {
     private const val TAG = "LOBBYISM/Config"
 
-    fun load(context: Context): Config {
+    /**
+     * [overrides] are field-test values set on the phone (workshop). They replace
+     * top-level keys of config.json; everything else stays as shipped.
+     */
+    fun load(context: Context, overrides: JSONObject? = null): Config {
+        val j = assetJson(context) ?: return Config()
+        overrides?.keys()?.forEach { k -> j.put(k, overrides.get(k)) }
+        return parse(j)
+    }
+
+    /** config.json exactly as shipped, or null if unreadable. */
+    fun assetJson(context: Context): JSONObject? = try {
+        context.assets.open("config.json").bufferedReader().use { JSONObject(it.readText()) }
+    } catch (e: Exception) {
+        Log.w(TAG, "config.json unreadable, using defaults", e)
+        null
+    }
+
+    private fun parse(j: JSONObject): Config {
         val d = Config()
-        val j = try {
-            context.assets.open("config.json").bufferedReader().use { JSONObject(it.readText()) }
-        } catch (e: Exception) {
-            Log.w(TAG, "config.json unreadable, using defaults", e)
-            return d
-        }
         return Config(
             materializeRadiusM = j.optDouble("materializeRadiusM", d.materializeRadiusM),
             materializeRadiusMaxM = j.optDouble("materializeRadiusMaxM", d.materializeRadiusMaxM),
@@ -48,6 +60,13 @@ object ConfigLoader {
             layerScale = j.optDouble("layerScale", d.layerScale),
             nodePointCount = j.optInt("nodePointCount", d.nodePointCount),
             nodeSizeM = j.optDouble("nodeSizeM", d.nodeSizeM),
+            nodePointSizeM = j.optDouble("nodePointSizeM", d.nodePointSizeM),
+            pillarHeightM = j.optDouble("pillarHeightM", d.pillarHeightM),
+            pillarPointSizeM = j.optDouble("pillarPointSizeM", d.pillarPointSizeM),
+            pillarPoints = j.optInt("pillarPoints", d.pillarPoints),
+            glitchAberration = j.optDouble("glitchAberration", d.glitchAberration),
+            glitchPulseDecayS = j.optDouble("glitchPulseDecayS", d.glitchPulseDecayS),
+            feedbackRepo = j.optString("feedbackRepo", d.feedbackRepo),
             homePinDistanceM = j.optDouble("homePinDistanceM", d.homePinDistanceM),
             homeNodeSizeM = j.optDouble("homeNodeSizeM", d.homeNodeSizeM),
             gearStandHeightM = j.optDouble("gearStandHeightM", d.gearStandHeightM),

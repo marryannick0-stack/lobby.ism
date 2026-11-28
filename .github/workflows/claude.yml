@@ -1,0 +1,54 @@
+# Claude im Repository: Wer in einem Issue oder Kommentar "@claude" schreibt, bekommt
+# die Aenderung auf einem eigenen Branch umgesetzt (Feldtest-Berichte aus der
+# WERKSTATT der App beginnen automatisch mit "@claude").
+#
+# Einmalige Einrichtung (siehe docs/ARCHITECTURE.md, Abschnitt Werkstatt):
+#   1. Am Rechner:  claude setup-token   (Token mit dem Claude-Abo)
+#   2. GitHub: Settings > Secrets and variables > Actions > New repository secret
+#      Name CLAUDE_CODE_OAUTH_TOKEN, Wert = das Token.
+#
+# Nur Leute mit Schreibrecht im Repository koennen Claude ausloesen (Pruefung in der Action).
+name: Claude
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  issues:
+    types: [opened, assigned]
+  pull_request_review:
+    types: [submitted]
+
+# Ein Lauf pro Issue/PR gleichzeitig; ein neuer Kommentar wartet auf den laufenden.
+concurrency:
+  group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  claude:
+    if: |
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read # Claude darf CI-Ergebnisse lesen
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          additional_permissions: |
+            actions: read

@@ -146,7 +146,7 @@ class ArRenderer(
         val nodeData = NodeGeometry.node(cfg.nodePointCount)
         nodeVertexCount = nodeData.size / NodeGeometry.FLOATS_PER_VERTEX
         nodeBuffer = GlUtil.staticBuffer(nodeData)
-        val pillarData = NodeGeometry.pillar(PILLAR_POINTS, PILLAR_HEIGHT_M)
+        val pillarData = NodeGeometry.pillar(cfg.pillarPoints, cfg.pillarHeightM.toFloat())
         pillarVertexCount = pillarData.size / NodeGeometry.FLOATS_PER_VERTEX
         pillarBuffer = GlUtil.staticBuffer(pillarData)
 
@@ -303,7 +303,7 @@ class ArRenderer(
         GLES20.glClearColor(0f, 0f, 0f, 1f)
         drawComposite(time)
 
-        pulse = (pulse - dt / PULSE_DECAY_S).coerceAtLeast(0f)
+        pulse = (pulse - dt / cfg.glitchPulseDecayS.toFloat()).coerceAtLeast(0f)
     }
 
     private fun drawCamera() {
@@ -359,12 +359,12 @@ class ArRenderer(
                     // Pale phosphor for public nodes, warm amber for home objects.
                     // Always paired with a different pulse (Art Constraints 12).
                     val c = if (v.home) WARM else PHOSPHOR
-                    drawCloud(nodeBuffer, nodeVertexCount, v.glitch, v.materialize, v.lock, NODE_POINT_M, c, if (v.home) 0.25f else 1f)
+                    drawCloud(nodeBuffer, nodeVertexCount, v.glitch, v.materialize, v.lock, cfg.nodePointSizeM.toFloat(), c, if (v.home) 0.25f else 1f)
                 }
                 else -> {
                     Matrix.setIdentityM(model, 0)
                     Matrix.translateM(model, 0, v.pos[0], v.pos[1], v.pos[2])
-                    drawCloud(pillarBuffer, pillarVertexCount, v.glitch, 1f, 0f, PILLAR_POINT_M, PILLAR, 1f)
+                    drawCloud(pillarBuffer, pillarVertexCount, v.glitch, 1f, 0f, cfg.pillarPointSizeM.toFloat(), PILLAR, 1f)
                 }
             }
         }
@@ -438,7 +438,7 @@ class ArRenderer(
         GLES20.glUniform1i(GLES20.glGetUniformLocation(p, "uLayer"), 0)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(p, "uTime"), time)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(p, "uPulse"), pulse)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(p, "uAberration"), BASE_ABERRATION)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(p, "uAberration"), cfg.glitchAberration.toFloat())
         GLES20.glUniform1f(GLES20.glGetUniformLocation(p, "uScanlines"), layerH * 1.6f)
         drawQuad(p)
         GLES20.glDisable(GLES20.GL_BLEND)
@@ -454,10 +454,6 @@ class ArRenderer(
     }
 
     private companion object {
-        const val PILLAR_POINTS = 320
-        const val PILLAR_HEIGHT_M = 45f
-        const val NODE_POINT_M = 0.014f
-        const val PILLAR_POINT_M = 0.09f
         const val NODE_SPIN_DEG_PER_S = 9f
         const val HOME_SPIN_DEG_PER_S = 3f
 
@@ -476,7 +472,5 @@ class ArRenderer(
         val PILLAR = floatArrayOf(0.62f, 0.80f, 0.70f)
         val WARM = floatArrayOf(1.00f, 0.80f, 0.55f)
         val WARM_DIM = floatArrayOf(0.55f, 0.42f, 0.30f)
-        const val PULSE_DECAY_S = 0.45f
-        const val BASE_ABERRATION = 0.0022f
-    }
+                    }
 }

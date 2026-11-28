@@ -59,6 +59,15 @@ data class Config(
     val layerScale: Double = 0.5,
     val nodePointCount: Int = 900,
     val nodeSizeM: Double = 0.45,
+    /** Size of one point of a node cloud, metres. */
+    val nodePointSizeM: Double = 0.014,
+    /** Sky pillar: height, point size and number of points. */
+    val pillarHeightM: Double = 45.0,
+    val pillarPointSizeM: Double = 0.09,
+    val pillarPoints: Int = 320,
+    /** Signal degradation: resting colour-channel offset, and how fast an event glitch fades. */
+    val glitchAberration: Double = 0.0022,
+    val glitchPulseDecayS: Double = 0.45,
 
     // --- Home base ---
     /** Distance at which a home pin hangs in front of the station. Only affects its size on screen. */
@@ -88,6 +97,10 @@ data class Config(
     val markerMinMargin: Double = 40.0,
     /** A sighting older than this is treated as "marker not in view". */
     val markerStaleMs: Long = 600,
+
+    // --- Field tests ---
+    /** GitHub repository ("owner/name") that receives field-test reports as issues. */
+    val feedbackRepo: String = "marryannick0-stack/lobby.ism",
 
     // --- Tutorial ---
     val tutorial: TutorialConfig = TutorialConfig(),

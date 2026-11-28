@@ -32,6 +32,12 @@
   "layerScale": 0.5,
   "nodePointCount": 900,
   "nodeSizeM": 0.45,
+  "nodePointSizeM": 0.014,
+  "pillarHeightM": 45.0,
+  "pillarPointSizeM": 0.09,
+  "pillarPoints": 320,
+  "glitchAberration": 0.0022,
+  "glitchPulseDecayS": 0.45,
 
   "homePinDistanceM": 2.0,
   "homeNodeSizeM": 0.28,
@@ -49,6 +55,8 @@
   "markerMaxFps": 12,
   "markerMinMargin": 40.0,
   "markerStaleMs": 600,
+
+  "feedbackRepo": "marryannick0-stack/lobby.ism",
 
   "tutorial": {
     "gpsGoodAccuracyM": 15.0,

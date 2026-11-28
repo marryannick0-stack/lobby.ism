@@ -69,6 +69,17 @@ Feature → files map: @docs/ARCHITECTURE.md
 - After a push, wait for the GitHub Actions run, download the APK and hand it to Yannick to test on the phone.
 - Decisions that change architecture, rules or scope go into `docs/` as a decision log entry (format: see existing logs).
 
+## Field-test issues (from the app's WERKSTATT)
+
+Issues titled "Feldtest …" come from the phone. Yannick tested something live and wrote what should change.
+
+- Read the report: test, step, note, value table, readouts. The note is the request; the rest is context.
+- Values marked **geändert** were tuned on the phone. Copy them into `config.json` when the note says they feel right
+  (or does not object). Never invent new values without saying why.
+- Stay inside the files of that feature (`docs/ARCHITECTURE.md` feature map). Bigger changes: propose, do not build.
+- Answer in the issue in German, plain words: what changed, what to test, and that the build "Claude-Vorschlag N"
+  appears under Releases once CI is green.
+
 ## Known limits (do not "fix" without a decision)
 
 - Tracking is 3DoF + GPS. Home objects are correct only from their station's spot. Room markers (AprilTag) are detected

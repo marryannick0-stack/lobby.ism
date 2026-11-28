@@ -452,3 +452,54 @@ class MarkerViewsTest {
         assertEquals(2f, v.pos[1], 1e-6f)
     }
 }
+
+class FieldTestsTest {
+    /** config.json, found from the module dir (Gradle) or the android dir (local runs). */
+    private val configText: String = listOf("src/main/assets/config.json", "app/src/main/assets/config.json")
+        .map { java.io.File(it) }.first { it.exists() }.readText()
+
+    private fun configValue(key: String): Double? =
+        Regex("\"" + Regex.escape(key) + "\"\\s*:\\s*(-?[0-9.]+)").find(configText)?.groupValues?.get(1)?.toDouble()
+
+    @Test fun idsAreUniqueAndEveryTestIsComplete() {
+        val ids = FieldTests.all.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
+        for (t in FieldTests.all) {
+            assertTrue(t.id, t.steps.isNotEmpty() && t.check.isNotEmpty() && t.goal.isNotBlank())
+        }
+    }
+
+    @Test fun everyTunableExistsInConfigAndItsDefaultFitsTheSlider() {
+        for (t in FieldTests.all) for (u in t.tunables) {
+            val v = configValue(u.key)
+            assertNotNull("${t.id}: ${u.key} missing in config.json", v)
+            assertTrue("${t.id}: ${u.key}=$v outside ${u.min}..${u.max}", v!! >= u.min - 1e-9 && v <= u.max + 1e-9)
+            assertTrue("${u.key}: slider needs steps", u.steps > 0)
+        }
+    }
+
+    @Test fun sliderPositionsRoundTrip() {
+        val u = FieldTests.Tunable("lockTimeS", "x", 0.3, 3.0, 0.1, "s")
+        assertEquals(27, u.steps)
+        assertEquals(1.1, u.valueAt(u.positionOf(1.1)), 1e-9)
+        assertEquals(0.3, u.valueAt(-5), 1e-9)
+        assertEquals(3.0, u.valueAt(999), 1e-9)
+    }
+
+    @Test fun reportMentionsClaudeAndMarksChangedValues() {
+        val test = FieldTests.byId("lock")!!
+        val input = FieldReport.Input(
+            test, 1, FieldReport.Status.PROBLEM, "Rastet zu schnell ein\nzweite Zeile",
+            mapOf("lockAngleDeg" to 7.0, "lockTimeS" to 1.6, "lockDecayS" to 0.6),
+            mapOf("lockAngleDeg" to 7.0, "lockTimeS" to 1.1, "lockDecayS" to 0.6),
+            listOf("FPS 58"), "0.0a-11", "Pixel 9 Pro",
+        )
+        val body = FieldReport.body(input, mentionClaude = true)
+        assertTrue(body.startsWith("@claude"))
+        assertTrue(body.contains("`lockTimeS` | 1.6 s **ge\u00e4ndert** | 1.1 s"))
+        assertFalse(body.contains("`lockAngleDeg` | 7 \u00b0 **ge\u00e4ndert**"))
+        assertTrue(body.contains("Schritt:** 2/4"))
+        assertEquals("Feldtest Gyro-Lock: das Gef\u00fchl: Rastet zu schnell ein", FieldReport.title(input))
+        assertFalse(FieldReport.body(input, mentionClaude = false).contains("@claude"))
+    }
+}
