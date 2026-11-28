@@ -232,6 +232,7 @@
 ---
 
 *v1.0 — 16.11.2026 — Erstfassung nach Umstellung auf native Runtime.*
+*v1.4 — 28.11.2026 — N10 ergänzt: Werkstatt mit Feldtests, Live-Werten und Änderungswünschen an Claude.*
 *v1.3 — 24.11.2026 — N9 ergänzt: Startbildschirm und AprilTag-Raum-Marker.*
 *v1.2 — 24.11.2026 — N8 ergänzt: Home-Base als begehbarer Stash mit Prototyp-Gear.*
 *v1.1 — 24.11.2026 — N7 ergänzt: Schichtenarchitektur und Arbeitsweise pro Feld. Home-Base (Stationen) und Tutorial sind seit Build 2/3 umgesetzt.*
